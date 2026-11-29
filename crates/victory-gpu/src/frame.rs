@@ -53,6 +53,62 @@ fn parse_ms(spec: &str) -> Option<Duration> {
     Some(Duration::from_nanos((ms * 1e6).round() as u64))
 }
 
+static BOOT_DONE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+fn boot_interval() -> Option<Duration> {
+    static BOOT: std::sync::OnceLock<Option<Duration>> =
+        std::sync::OnceLock::new();
+
+    *BOOT.get_or_init(|| {
+        let value = std::env::var("VICTORY_BOOT_INTERVAL_MS").ok()?;
+        parse_ms(&value).filter(|d| !d.is_zero())
+    })
+}
+
+fn finish_boot() {
+    if !BOOT_DONE.swap(true, Ordering::Relaxed) {
+        tracing::info!("AMD: loading boost finished");
+    }
+}
+
+fn active_interval(normal: Duration) -> Duration {
+    static START: std::sync::OnceLock<Instant> =
+        std::sync::OnceLock::new();
+
+    if let Some(boost) = boot_interval() {
+        let start = START.get_or_init(Instant::now);
+
+        if start.elapsed() >= Duration::from_secs(60) {
+            finish_boot();
+        }
+
+        if !BOOT_DONE.load(Ordering::Relaxed) {
+            return boost;
+        }
+    }
+
+    normal
+}
+
+#[cfg(windows)]
+pub(crate) fn observe_present() {
+    static LAST_DRAWS: AtomicU64 = AtomicU64::new(0);
+
+    if boot_interval().is_none()
+        || BOOT_DONE.load(Ordering::Relaxed)
+    {
+        return;
+    }
+
+    let total = crate::draw::drawn();
+    let previous = LAST_DRAWS.swap(total, Ordering::Relaxed);
+
+    if total.saturating_sub(previous) >= 500 {
+        finish_boot();
+    }
+}
+
 struct Clock {
     start: Instant,
     interval: Duration,
@@ -81,7 +137,7 @@ pub(crate) extern "system" fn set_interval(
         0 => SIXTIETH,
         us => Duration::from_micros(u64::from(us)),
     };
-    let interval = asked().unwrap_or(asked_by_title);
+    let interval = active_interval(asked().unwrap_or(asked_by_title));
     tracing::info!(?interval, title = ?asked_by_title, "frame interval");
     // A new interval starts from now, after the last tick handed out.
     let first = LAST
@@ -134,9 +190,23 @@ fn next_tick(kind: u32) -> (u64, Duration) {
     let mut clock = clock();
     let c = clock.get_or_insert_with(|| Clock {
         start: Instant::now(),
-        interval: asked().unwrap_or(SIXTIETH),
+        interval: active_interval(asked().unwrap_or(SIXTIETH)),
         first: 0,
     });
+    if boot_interval().is_some() {
+        let interval = active_interval(asked().unwrap_or(SIXTIETH));
+
+        if c.interval != interval {
+            c.first = LAST.iter()
+                .map(|t| t.load(Ordering::Relaxed))
+                .max()
+                .unwrap_or(0);
+
+            c.start = Instant::now();
+            c.interval = interval;
+        }
+    }
+
     if c.interval.is_zero() {
         // No wait: every wait ends at once, on a tick of its own.
         let tick = last(kind).load(Ordering::Relaxed) + 1;

@@ -1337,6 +1337,7 @@ fn raw_range(size: u64, offset: u64, len: u64) -> (Option<RawRange>, Option<Cut>
 static RAW_SRV_CUTS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 static RAW_UAV_CUTS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
+#[allow(dead_code)]
 pub(crate) fn raw_view_counts() -> [[u64; 4]; 2] {
     [&RAW_SRV_CUTS, &RAW_UAV_CUTS].map(|cuts| cuts.each_ref().map(|n| n.load(Ordering::Relaxed)))
 }

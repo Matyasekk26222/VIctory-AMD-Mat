@@ -1,0 +1,71 @@
+name: Rendering or performance bug
+description: Report a reproducible AMD rendering, stability, or performance problem
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not upload game files, title DLLs, saves, keys, proprietary assets, or full dumps. Small log excerpts from the compatibility layer are welcome after checking them for personal paths.
+  - type: input
+    id: commit
+    attributes:
+      label: Source commit
+      placeholder: Output of git rev-parse HEAD
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware
+      placeholder: GPU, VRAM, CPU, and system RAM
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: GPU driver and Windows version
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Black or missing output
+        - Texture or geometry corruption
+        - Shader or pipeline failure
+        - Low FPS or stutter
+        - Crash or device removal
+        - Input or controller
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Include profile, resolution, scene, cache state, and whether the issue reproduces after a clean restart.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Observed and expected result
+    validations:
+      required: true
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Metrics and sanitized log excerpt
+      description: Include real rendered FPS, frame time, draw count, CPU/GPU utilization, RAM/VRAM use, and a short sanitized log excerpt when available.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Safety checks
+      options:
+        - label: I did not attach game files, title DLLs, saves, keys, proprietary assets, or confidential data.
+          required: true
+        - label: I understand that loading-screen FPS is not gameplay FPS.
+          required: true
